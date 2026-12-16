@@ -104,6 +104,15 @@ fn open_file_dialog(
         (slot.clone(), sample_name.clone(), params.sample_path.clone(), dialog_open.clone());
 
     std::thread::spawn(move || {
+        // Re-enable the button when this thread ends, even if it fails.
+        struct Reopen(Arc<AtomicBool>);
+        impl Drop for Reopen {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Relaxed);
+            }
+        }
+        let _reopen = Reopen(open);
+
         let mut dialog = rfd::FileDialog::new().set_title("Load sample").add_filter("WAV audio", &["wav", "WAV"]);
         // Start in Bitwig's sound library if it's there.
         if let Ok(home) = std::env::var("HOME") {
@@ -125,6 +134,5 @@ fn open_file_dialog(
                 Err(e) => *name.write() = format!("Couldn't load that file: {e}"),
             }
         }
-        open.store(false, Ordering::Relaxed);
     });
 }
