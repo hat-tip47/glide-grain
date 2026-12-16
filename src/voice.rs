@@ -1,6 +1,7 @@
 //! One playing note: a playhead that glides to a target and freezes there,
 //! with grains scattered around it.
 
+use crate::params::Waveform;
 use crate::sample::Sample;
 
 pub const MAX_GRAINS: usize = 64;
@@ -25,6 +26,12 @@ pub struct BlockSettings {
     pub release_coef: f32,
     pub svf_g: f32,
     pub svf_k: f32,
+    pub synth_level: f32,
+    pub grain_level: f32,
+    pub synth_wave: Waveform,
+    pub synth_octave: f32,
+    pub synth_detune: f32,
+    pub synth_glide_s: f32,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -81,6 +88,10 @@ pub struct Voice {
     rng: u32,
     grains: [Grain; MAX_GRAINS],
     filt: [Svf; 2],
+    /// Synth layer: pitch it glides from, time since note-on, oscillator phases.
+    synth_from: f32,
+    synth_elapsed: f32,
+    osc_phase: [f32; 2],
 }
 
 impl Voice {
@@ -99,6 +110,9 @@ impl Voice {
             rng: seed | 1,
             grains: [Grain::default(); MAX_GRAINS],
             filt: [Svf::default(); 2],
+            synth_from: 0.0,
+            synth_elapsed: 0.0,
+            osc_phase: [0.0, 0.37],
         }
     }
 
@@ -110,7 +124,7 @@ impl Voice {
         self.stage == Stage::Release
     }
 
-    pub fn note_on(&mut self, note: u8, velocity: f32, age: u64) {
+    pub fn note_on(&mut self, note: u8, velocity: f32, age: u64, glide_from: f32) {
         let seed = self.rng;
         *self = Self::new(seed.wrapping_mul(747796405).wrapping_add(note as u32));
         self.note = note;
@@ -118,6 +132,8 @@ impl Voice {
         self.age = age;
         self.stage = Stage::Attack;
         self.jit_target = self.bipolar();
+        self.synth_from = glide_from;
+        self.osc_phase = [self.next_rand(), self.next_rand()];
     }
 
     pub fn note_off(&mut self) {
@@ -251,12 +267,61 @@ impl Voice {
             }
         }
 
-        let gain = self.level * self.velocity * s.grain_norm;
+        let grain_gain = s.grain_norm * s.grain_level;
+        l *= grain_gain;
+        r *= grain_gain;
+
+        // Synth layer, with its own pitch glide from the previous note.
+        if s.synth_level > 0.0 {
+            let t = if s.synth_glide_s > 0.0 { (self.synth_elapsed / s.synth_glide_s).min(1.0) } else { 1.0 };
+            let pitch = self.synth_from + (self.note as f32 - self.synth_from) * t + 12.0 * s.synth_octave;
+            let freq = 440.0 * 2f32.powf((pitch - 69.0) / 12.0);
+            let det = 2f32.powf(s.synth_detune / 1200.0);
+            let a = osc(&mut self.osc_phase[0], freq / det / s.sr, s.synth_wave);
+            let b = osc(&mut self.osc_phase[1], freq * det / s.sr, s.synth_wave);
+            // Oscillator A leans left, B leans right.
+            l += (a * 0.75 + b * 0.25) * s.synth_level;
+            r += (a * 0.25 + b * 0.75) * s.synth_level;
+            self.synth_elapsed += 1.0 / s.sr;
+        }
+
+        let gain = self.level * self.velocity;
         out[0] += self.filt[0].lowpass(l, s.svf_g, s.svf_k) * gain;
         out[1] += self.filt[1].lowpass(r, s.svf_g, s.svf_k) * gain;
 
         self.elapsed += 1.0 / s.sr;
     }
+}
+
+/// PolyBLEP: smooths the jumps in saw and square waves to cut harsh aliasing.
+#[inline]
+fn poly_blep(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let x = t / dt;
+        x + x - x * x - 1.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn osc(phase: &mut f32, dt: f32, wave: Waveform) -> f32 {
+    let t = *phase;
+    let dt = dt.min(0.49);
+    let v = match wave {
+        Waveform::Sine => (std::f32::consts::TAU * t).sin(),
+        Waveform::Triangle => 1.0 - 4.0 * (t - 0.5).abs(),
+        Waveform::Saw => 2.0 * t - 1.0 - poly_blep(t, dt),
+        Waveform::Square => {
+            let sq = if t < 0.5 { 1.0 } else { -1.0 };
+            sq + poly_blep(t, dt) - poly_blep((t + 0.5) % 1.0, dt)
+        }
+    };
+    *phase = (t + dt) % 1.0;
+    v
 }
 
 pub fn hann_window() -> [f32; WINDOW_LEN] {

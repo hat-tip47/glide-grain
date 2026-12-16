@@ -49,6 +49,28 @@ pub fn create(
                     section(ui, setter, "Scan", &[&p.start, &p.target, &p.glide, &p.curve]);
                     section(ui, setter, "Jitter", &[&p.jitter, &p.jitter_rate]);
                     section(ui, setter, "Grains", &[&p.grain_size, &p.density, &p.spread]);
+                    ui.add_space(6.0);
+                    ui.strong("Synth Layer");
+                    egui::Grid::new("synth").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+                        ui.label(p.synth_level.name());
+                        ui.add(ParamSlider::for_param(&p.synth_level, setter).with_width(300.0));
+                        ui.end_row();
+                        ui.label(p.synth_wave.name());
+                        ui.add(ParamSlider::for_param(&p.synth_wave, setter).with_width(300.0));
+                        ui.end_row();
+                        ui.label(p.synth_octave.name());
+                        ui.add(ParamSlider::for_param(&p.synth_octave, setter).with_width(300.0));
+                        ui.end_row();
+                        ui.label(p.synth_detune.name());
+                        ui.add(ParamSlider::for_param(&p.synth_detune, setter).with_width(300.0));
+                        ui.end_row();
+                        ui.label(p.synth_glide.name());
+                        ui.add(ParamSlider::for_param(&p.synth_glide, setter).with_width(300.0));
+                        ui.end_row();
+                        ui.label(p.grain_level.name());
+                        ui.add(ParamSlider::for_param(&p.grain_level, setter).with_width(300.0));
+                        ui.end_row();
+                    });
                     section(ui, setter, "Envelope", &[&p.attack, &p.decay, &p.sustain, &p.release]);
                     section(ui, setter, "Filter & Output", &[&p.cutoff, &p.resonance, &p.gain]);
                 });

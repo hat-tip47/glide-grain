@@ -26,6 +26,8 @@ pub struct GlideGrain {
     window: [f32; 1024],
     sr: f32,
     note_counter: u64,
+    /// Pitch of the last note played, where the next synth glide starts from.
+    last_note: Option<f32>,
 }
 
 impl Default for GlideGrain {
@@ -39,6 +41,7 @@ impl Default for GlideGrain {
             window: voice::hann_window(),
             sr: 44100.0,
             note_counter: 0,
+            last_note: None,
         }
     }
 }
@@ -62,7 +65,9 @@ impl GlideGrain {
             .unwrap_or_else(|| {
                 self.voices.iter().enumerate().min_by_key(|(_, v)| v.age).map(|(i, _)| i).unwrap_or(0)
             });
-        self.voices[idx].note_on(note, velocity, self.note_counter);
+        let from = self.last_note.unwrap_or(note as f32);
+        self.voices[idx].note_on(note, velocity, self.note_counter, from);
+        self.last_note = Some(note as f32);
     }
 
     fn block_settings(&self) -> BlockSettings {
@@ -93,6 +98,12 @@ impl GlideGrain {
             release_coef: coef(p.release.value()),
             svf_g: (std::f32::consts::PI * fc / sr).tan(),
             svf_k: 2.0 - 1.96 * p.resonance.value(),
+            synth_level: p.synth_level.value() * 0.3,
+            grain_level: p.grain_level.value(),
+            synth_wave: p.synth_wave.value(),
+            synth_octave: p.synth_octave.value() as f32,
+            synth_detune: p.synth_detune.value(),
+            synth_glide_s: p.synth_glide.value() * 0.001,
         }
     }
 }
@@ -230,7 +241,7 @@ mod tests {
         let mut gg = GlideGrain::default();
         gg.sr = 48000.0;
         gg.current = Arc::new(Sample::builtin());
-        for n in [57u8, 60, 64] {
+        for n in [45u8, 57, 60, 64] {
             gg.note_on(n, 0.8);
         }
         let s = gg.block_settings();
@@ -264,5 +275,40 @@ mod tests {
             out.iter().for_each(|v| w.write_sample(*v).unwrap());
             w.finalize().unwrap();
         }
+    }
+
+    /// Synth only, sine wave: note 48 then note 72. The second note should
+    /// start near 48's pitch and arrive at 72's (an octave = double the
+    /// zero crossings, so two octaves is about 4x).
+    #[test]
+    fn synth_glides_between_notes() {
+        let mut gg = GlideGrain::default();
+        gg.sr = 48000.0;
+        gg.current = Arc::new(Sample::builtin());
+        let mut s = gg.block_settings();
+        s.grain_level = 0.0;
+        s.synth_wave = params::Waveform::Sine;
+        s.synth_detune = 0.0;
+        s.synth_glide_s = 0.4;
+        s.attack_inc = 1.0;
+
+        gg.note_on(48, 1.0);
+        gg.voices.iter_mut().for_each(Voice::kill);
+        gg.note_on(72, 1.0);
+
+        let mut buf = Vec::new();
+        for _ in 0..(48000.0 * 0.6) as usize {
+            let mut f = [0.0f32; 2];
+            for v in gg.voices.iter_mut() {
+                v.render(&s, &gg.current, &gg.window, &mut f);
+            }
+            buf.push(f[0]);
+        }
+        let crossings = |w: &[f32]| w.windows(2).filter(|p| p[0] < 0.0 && p[1] >= 0.0).count();
+        let win = 4800; // 100 ms
+        let start = crossings(&buf[..win]);
+        let end = crossings(&buf[buf.len() - win..]);
+        println!("cycles per 100 ms: start {start}, end {end}");
+        assert!(end as f32 > start as f32 * 2.5, "pitch didn't glide up");
     }
 }

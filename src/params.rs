@@ -47,6 +47,20 @@ pub struct GgParams {
     #[id = "release"]
     pub release: FloatParam,
 
+    // --- Synth layer ---
+    #[id = "slevel"]
+    pub synth_level: FloatParam,
+    #[id = "swave"]
+    pub synth_wave: EnumParam<Waveform>,
+    #[id = "soct"]
+    pub synth_octave: IntParam,
+    #[id = "sdetune"]
+    pub synth_detune: FloatParam,
+    #[id = "sglide"]
+    pub synth_glide: FloatParam,
+    #[id = "glevel"]
+    pub grain_level: FloatParam,
+
     // --- Filter / output ---
     #[id = "cutoff"]
     pub cutoff: FloatParam,
@@ -61,6 +75,14 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_unit("%")
         .with_value_to_string(formatters::v2s_f32_percentage(0))
         .with_string_to_value(formatters::s2v_f32_percentage())
+}
+
+#[derive(Enum, PartialEq, Clone, Copy)]
+pub enum Waveform {
+    Sine,
+    Triangle,
+    Saw,
+    Square,
 }
 
 impl Default for GgParams {
@@ -106,6 +128,15 @@ impl Default for GgParams {
             decay: time_param("Decay", 1.0, 5000.0, 300.0),
             sustain: percent("Sustain", 0.8),
             release: time_param("Release", 1.0, 10000.0, 1500.0),
+
+            synth_level: percent("Synth Level", 0.4),
+            synth_wave: EnumParam::new("Synth Wave", Waveform::Saw),
+            synth_octave: IntParam::new("Synth Octave", 0, IntRange::Linear { min: -3, max: 2 }),
+            synth_detune: FloatParam::new("Synth Detune", 8.0, FloatRange::Linear { min: 0.0, max: 50.0 })
+                .with_unit(" ct")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            synth_glide: time_param("Synth Glide", 0.0, 10000.0, 400.0),
+            grain_level: percent("Grain Level", 1.0),
 
             cutoff: FloatParam::new(
                 "Filter Cutoff",
