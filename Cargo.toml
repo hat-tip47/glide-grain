@@ -1,0 +1,22 @@
+[workspace]
+members = ["xtask"]
+
+[package]
+name = "glide_grain"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", features = ["assert_process_allocs"] }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+hound = "3.5"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+parking_lot = "0.12"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
