@@ -14,6 +14,9 @@ pub struct GgParams {
     pub sample_path: Arc<RwLock<String>>,
 
     // --- Scan ---
+    /// The key that plays the sample at its original pitch.
+    #[id = "root"]
+    pub root: IntParam,
     #[id = "start"]
     pub start: FloatParam,
     #[id = "target"]
@@ -91,6 +94,11 @@ impl Default for GgParams {
             editor_state: EguiState::from_size(560, 620),
             sample_path: Arc::new(RwLock::new(String::new())),
 
+            root: IntParam::new("Root Note", 48, IntRange::Linear { min: 24, max: 96 })
+                .with_value_to_string(Arc::new(|n| {
+                    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+                    format!("{}{}", NAMES[n as usize % 12], n / 12 - 2)
+                })),
             start: percent("Start", 0.0),
             target: percent("Target", 0.6),
             glide: time_param("Glide Time", 10.0, 20000.0, 3000.0),

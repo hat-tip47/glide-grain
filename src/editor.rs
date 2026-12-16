@@ -46,6 +46,11 @@ pub fn create(
 
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     let p = &params;
+                    ui.horizontal(|ui| {
+                        ui.strong("Root Note");
+                        ui.add(ParamSlider::for_param(&p.root, setter).with_width(200.0));
+                        ui.label("(the key that plays your sample at its normal pitch: lower it to make every key brighter)");
+                    });
                     section(ui, setter, "Scan", &[&p.start, &p.target, &p.glide, &p.curve]);
                     section(ui, setter, "Jitter", &[&p.jitter, &p.jitter_rate]);
                     section(ui, setter, "Grains", &[&p.grain_size, &p.density, &p.spread]);

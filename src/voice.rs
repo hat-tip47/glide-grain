@@ -32,6 +32,8 @@ pub struct BlockSettings {
     pub synth_octave: f32,
     pub synth_detune: f32,
     pub synth_glide_s: f32,
+    /// MIDI note that plays the sample at its own speed.
+    pub root: f32,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -181,7 +183,7 @@ impl Voice {
         let offset = (self.jit_cur + spray) * s.jitter_span;
         let center = (self.playhead(s) + offset).rem_euclid(1.0) as f64 * n;
 
-        let inc = 2f64.powf((self.note as f64 - 60.0) / 12.0) * (src.sample_rate as f64 / s.sr as f64);
+        let inc = 2f64.powf((self.note as f64 - s.root as f64) / 12.0) * (src.sample_rate as f64 / s.sr as f64);
         let span = s.grain_len as f64 * inc;
         let pos = (center - span * 0.5).rem_euclid(n);
 

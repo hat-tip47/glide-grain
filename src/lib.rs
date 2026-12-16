@@ -104,6 +104,7 @@ impl GlideGrain {
             synth_octave: p.synth_octave.value() as f32,
             synth_detune: p.synth_detune.value(),
             synth_glide_s: p.synth_glide.value() * 0.001,
+            root: p.root.value() as f32,
         }
     }
 }
