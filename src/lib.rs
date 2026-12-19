@@ -5,6 +5,7 @@ use nih_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+#[cfg(target_os = "linux")]
 mod compat;
 mod editor;
 mod params;
