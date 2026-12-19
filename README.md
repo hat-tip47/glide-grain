@@ -5,6 +5,11 @@ playhead gliding through a sound. It slows to a stop at a target point, then
 hovers there with jitter, turning any sample into evolving pads, drones and
 textures. A simple synth layer underneath can glide its pitch on its own.
 
+## Download
+
+Linux builds (CLAP and VST3) are on the [Releases page](../../releases).
+**Windows versions coming soon.**
+
 ## Features
 
 - **Glide**: every note starts at **Start** and travels to **Target** over the
